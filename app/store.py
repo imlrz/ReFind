@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 import threading
 from dataclasses import dataclass
@@ -43,6 +44,27 @@ def _timestamp_label(timestamp_ms: int) -> str:
 
 def _memory_id(user_id: str, request_id: str) -> str:
     digest = hashlib.sha256(f"{user_id}\0{request_id}".encode()).hexdigest()
+    return f"mem_{digest[:24]}"
+
+
+def _request_order(request_id: str) -> int | None:
+    """Extract the platform chunk/turn ordinal when one is present."""
+    matches = re.findall(
+        r"(?:chunk|turn|message|msg)[-_:]?(\d+)", request_id, flags=re.IGNORECASE
+    )
+    if matches:
+        return int(matches[-1])
+    trailing = re.search(r"(?:^|[-_:])(\d+)$", request_id)
+    return int(trailing.group(1)) if trailing else None
+
+
+def _conversation_memory_id(
+    user_id: str, session_id: str, source_positions: list[tuple[str, int]]
+) -> str:
+    canonical = json.dumps(source_positions, ensure_ascii=False, separators=(",", ":"))
+    digest = hashlib.sha256(
+        f"{user_id}\0{session_id}\0{canonical}".encode("utf-8")
+    ).hexdigest()
     return f"mem_{digest[:24]}"
 
 
@@ -152,6 +174,16 @@ class MemoryStore:
         return True
 
     def list_chunks(self, user_id: str) -> list[MemoryChunk]:
+        """Return paper-style conversation records for one exact user.
+
+        The challenge sends one Add request per memory turn.  The original
+        ReFind index, however, searches adjacent user/assistant turns as one
+        conversation.  Reconstruct those records at Search time after ordering
+        every source turn within its session by source timestamp and the stable
+        chunk ordinal embedded in ``request_id``.  Database insertion order is
+        only the final fallback, so concurrent Add delivery cannot silently
+        scramble a timestamped conversation.
+        """
         with self._connect() as connection:
             rows = connection.execute(
                 """
@@ -166,40 +198,94 @@ class MemoryStore:
                 (user_id,),
             ).fetchall()
 
-        grouped: dict[int, dict] = {}
+        turns_by_session: dict[str, list[dict]] = {}
+        first_sequence_by_session: dict[str, int] = {}
         for row in rows:
             sequence = int(row["sequence"])
-            item = grouped.setdefault(
-                sequence,
+            session_id = str(row["session_id"])
+            request_id = str(row["request_id"])
+            message_index = int(row["message_index"])
+            timestamp = (
+                int(row["timestamp_ms"])
+                if row["timestamp_ms"] is not None
+                else None
+            )
+            request_order = _request_order(request_id)
+            first_sequence_by_session[session_id] = min(
+                sequence, first_sequence_by_session.get(session_id, sequence)
+            )
+            turns_by_session.setdefault(session_id, []).append(
                 {
-                    "id": row["memory_id"],
-                    "user_id": row["user_id"],
-                    "session_id": row["session_id"],
-                    "request_id": row["request_id"],
+                    "request_id": request_id,
+                    "message_index": message_index,
                     "sequence": sequence,
-                    "messages": [],
-                    "timestamps": [],
-                    "created_at": row["created_at"],
-                },
+                    "created_at": str(row["created_at"]),
+                    "message": {
+                        "role": row["role"],
+                        "content": row["content"],
+                        "timestamp": timestamp,
+                    },
+                    "timestamp": timestamp,
+                    "request_order": request_order,
+                }
             )
-            timestamp = row["timestamp_ms"]
-            item["messages"].append(
-                {"role": row["role"], "content": row["content"], "timestamp": timestamp}
-            )
-            if timestamp is not None:
-                item["timestamps"].append(int(timestamp))
 
         chunks: list[MemoryChunk] = []
-        for item in grouped.values():
-            timestamps = item.pop("timestamps")
-            messages = tuple(item.pop("messages"))
-            chunks.append(
-                MemoryChunk(
-                    **item,
-                    messages=messages,
-                    timestamp_ms=min(timestamps) if timestamps else None,
+        ordered_sessions = sorted(
+            turns_by_session,
+            key=lambda session_id: (
+                first_sequence_by_session[session_id],
+                session_id,
+            ),
+        )
+        for session_id in ordered_sessions:
+            turns = turns_by_session[session_id]
+            if all(item["timestamp"] is not None for item in turns):
+                turns.sort(
+                    key=lambda item: (
+                        item["timestamp"],
+                        item["request_order"]
+                        if item["request_order"] is not None
+                        else item["sequence"],
+                        item["message_index"],
+                        item["sequence"],
+                    )
                 )
-            )
+            elif all(item["request_order"] is not None for item in turns):
+                turns.sort(
+                    key=lambda item: (
+                        item["request_order"],
+                        item["message_index"],
+                        item["sequence"],
+                    )
+                )
+            else:
+                turns.sort(key=lambda item: (item["sequence"], item["message_index"]))
+            for start in range(0, len(turns), 2):
+                pair = turns[start : start + 2]
+                source_positions = [
+                    (item["request_id"], item["message_index"]) for item in pair
+                ]
+                timestamps = [
+                    item["message"]["timestamp"]
+                    for item in pair
+                    if item["message"]["timestamp"] is not None
+                ]
+                conversation_id = _conversation_memory_id(
+                    user_id, session_id, source_positions
+                )
+                chunks.append(
+                    MemoryChunk(
+                        id=conversation_id,
+                        user_id=user_id,
+                        session_id=session_id,
+                        request_id=f"conversation:{conversation_id}",
+                        sequence=len(chunks) + 1,
+                        messages=tuple(item["message"] for item in pair),
+                        timestamp_ms=min(timestamps) if timestamps else None,
+                        created_at=min(item["created_at"] for item in pair),
+                    )
+                )
         return chunks
 
     def delete_expired(self) -> int:

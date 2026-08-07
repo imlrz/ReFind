@@ -7,7 +7,7 @@ ReFind is an agentic long-term memory retriever packaged for the [Agent Memory L
 The service adapts the reported ReFind/NoteTaker retrieval stage to the competition boundary:
 
 1. **Synchronous memory ingestion.** Every Add payload is committed to SQLite before HTTP 200 is returned. Repeated `request_id` payloads are idempotent; conflicting reuse is rejected.
-2. **Conversation-level index.** Each Add chunk is a searchable conversation record. BM25 uses stop-word removal and Porter-style stemming, then Reciprocal Rank Fusion combines conversation-level and session-level rankings.
+2. **Conversation-level index.** Platform Add chunks are stored raw, then grouped by exact `user_id` and `session_id`, ordered by source timestamp/chunk ordinal, and paired into adjacent-turn conversation records at Search time. BM25 uses stop-word removal and Porter-style stemming, then Reciprocal Rank Fusion combines conversation-level and session-level rankings.
 3. **Iterative retrieval agent.** GPT-4o-mini plans up to four `search_chatrecord`, `take_note`, or `finish_search` actions. Internal searches retrieve top 5 records by default.
 4. **Temporal context.** Each result expands to two neighboring chunks on either side, and the planner can apply absolute date filters.
 5. **Competition response.** ReFind returns only ordered evidence. It deliberately omits the paper's second-stage answer generation because the leaderboard passes returned content to a shared answer pipeline.
@@ -82,6 +82,9 @@ Successful response:
 ```
 
 Results never cross `user_id` boundaries and never exceed the requested `top_k`.
+Multiple Add requests belonging to the same `session_id` are reconstructed in
+source order before BM25 indexing; SQLite arrival order is only used when both
+timestamps and request chunk ordinals are unavailable.
 
 ## Run with Docker
 

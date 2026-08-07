@@ -32,10 +32,12 @@ def add_payload(
     user_id: str = "run:user-0",
     session_id: str = "run:session-0",
     content: str = "I adopted a cat named Luna.",
+    role: str = "user",
+    timestamp: int | None = 1704067200000,
 ) -> dict:
     return {
         "request_id": request_id,
-        "messages": [{"role": "user", "timestamp": 1704067200000, "content": content}],
+        "messages": [{"role": role, "timestamp": timestamp, "content": content}],
         "user_id": user_id,
         "session_id": session_id,
     }
@@ -170,3 +172,85 @@ def test_session_rrf_preserves_conversation_rank_inside_one_session() -> None:
         keywords=["alpha"], top_k=2, context_window=0, session_rrf=True
     )
     assert [hit.anchor.id for hit in hits] == ["mem-1", "mem-0"]
+
+
+def test_turn_adds_are_time_ordered_and_rebuilt_as_conversations(tmp_path) -> None:
+    configured = settings(tmp_path)
+    store = MemoryStore(configured.database_path)
+    client = TestClient(create_app(configured, store=store))
+
+    # Deliberately arrive in reverse order. Timestamp order must win over the
+    # SQLite insertion sequence before adjacent turns are paired.
+    client.post(
+        "/v1/memories/add",
+        json=add_payload(
+            "run:chunk-1",
+            content="The assistant confirms the name Luna.",
+            role="assistant",
+            timestamp=1704067201000,
+        ),
+    )
+    client.post(
+        "/v1/memories/add",
+        json=add_payload(
+            "run:chunk-0",
+            content="What is my cat's name?",
+            role="user",
+            timestamp=1704067200000,
+        ),
+    )
+
+    chunks = store.list_chunks("run:user-0")
+    assert len(chunks) == 1
+    assert [message["role"] for message in chunks[0].messages] == [
+        "user",
+        "assistant",
+    ]
+    assert chunks[0].messages[0]["content"] == "What is my cat's name?"
+    assert chunks[0].messages[1]["content"].endswith("Luna.")
+
+
+def test_equal_timestamp_turns_use_chunk_ordinal_and_keep_sessions_separate(
+    tmp_path,
+) -> None:
+    configured = settings(tmp_path)
+    store = MemoryStore(configured.database_path)
+    client = TestClient(create_app(configured, store=store))
+    timestamp = 1704067200000
+
+    for ordinal, role, content in [
+        (3, "assistant", "assistant three"),
+        (1, "assistant", "assistant one"),
+        (2, "user", "user two"),
+        (0, "user", "user zero"),
+    ]:
+        client.post(
+            "/v1/memories/add",
+            json=add_payload(
+                f"run:chunk-{ordinal}",
+                content=content,
+                role=role,
+                timestamp=timestamp,
+            ),
+        )
+    client.post(
+        "/v1/memories/add",
+        json=add_payload(
+            "run:other:chunk-0",
+            session_id="run:session-1",
+            content="separate session",
+            timestamp=timestamp,
+        ),
+    )
+
+    chunks = store.list_chunks("run:user-0")
+    assert len(chunks) == 3
+    assert [message["content"] for message in chunks[0].messages] == [
+        "user zero",
+        "assistant one",
+    ]
+    assert [message["content"] for message in chunks[1].messages] == [
+        "user two",
+        "assistant three",
+    ]
+    assert chunks[2].session_id == "run:session-1"
