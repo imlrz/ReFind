@@ -1,6 +1,6 @@
 # ReFind
 
-[![Agent Memory Leaderboard — Academic Textual #2](https://img.shields.io/badge/Agent%20Memory%20Leaderboard-Academic%20Textual%20%232-c0c0c0?style=for-the-badge)](https://agentmemories.ai/leaderboard/academic/textual)
+[![Agent Memory Leaderboard — Academic Textual #2](https://img.shields.io/badge/Agent%20Memory%20Leaderboard-Academic%20Textual%20%232-FFD700?style=for-the-badge)](https://agentmemories.ai/leaderboard/academic/textual)
 
 > [!NOTE]
 > 🏆 **ReFind ranks #2 on the Agent Memory Leaderboard's Academic Textual track**, with an overall score of **44.97** (verified August 13, 2026). View the results on the [official leaderboard](https://agentmemories.ai/leaderboard/academic/textual) or its [Hugging Face Space](https://huggingface.co/spaces/agent-memory-leaderboard/leaderboard).
