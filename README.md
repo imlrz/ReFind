@@ -1,5 +1,10 @@
 # ReFind
 
+[![Agent Memory Leaderboard — Academic Textual #2](https://img.shields.io/badge/Agent%20Memory%20Leaderboard-Academic%20Textual%20%232-c0c0c0?style=for-the-badge)](https://agentmemories.ai/leaderboard/academic/textual)
+
+> [!NOTE]
+> 🏆 **ReFind ranks #2 on the Agent Memory Leaderboard's Academic Textual track**, with an overall score of **44.97** (verified August 13, 2026). View the results on the [official leaderboard](https://agentmemories.ai/leaderboard/academic/textual) or its [Hugging Face Space](https://huggingface.co/spaces/agent-memory-leaderboard/leaderboard).
+
 ReFind is an agentic long-term memory retriever packaged for the [Agent Memory Leaderboard Add/Search API](https://agentmemories.ai/api-guide). It stores the benchmark's raw memory chunks and uses a small planning model to iteratively search a conversation-level BM25 index, preserve relevant evidence, and return contextual memory blocks to the leaderboard's shared answer model.
 
 ## Method
