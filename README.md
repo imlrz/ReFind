@@ -7,6 +7,10 @@
 
 ReFind is an agentic long-term memory retriever packaged for the [Agent Memory Leaderboard Add/Search API](https://agentmemories.ai/api-guide). It stores the benchmark's raw memory chunks and uses a small planning model to iteratively search a conversation-level BM25 index, preserve relevant evidence, and return contextual memory blocks to the leaderboard's shared answer model.
 
+## Paper & related work
+
+📄 **The ReFind paper is coming soon—stay tuned!** In the meantime, check out our other memory-related benchmark, [**InMind**](https://github.com/imlrz/InMind): *[Keep It InMind: Benchmarking the Implicit-Association Blind Spot in Agent Memory](https://arxiv.org/abs/2607.24368)*.
+
 ## Method
 
 The service adapts the reported ReFind/NoteTaker retrieval stage to the competition boundary:
