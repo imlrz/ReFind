@@ -1,6 +1,7 @@
 # ReFind
 
 [![Agent Memory Leaderboard — Academic Textual #2](https://img.shields.io/badge/Agent%20Memory%20Leaderboard-Academic%20Textual%20%232-FFD700?style=for-the-badge)](https://agentmemories.ai/leaderboard/academic/textual)
+[![arXiv](https://img.shields.io/badge/arXiv-2608.12888-b31b1b.svg?style=for-the-badge)](https://arxiv.org/abs/2608.12888)
 
 > [!NOTE]
 > 🏆 **ReFind ranks #2 on the Agent Memory Leaderboard's Academic Textual track**, with an overall score of **44.97** (verified August 13, 2026). View the results on the [official leaderboard](https://agentmemories.ai/leaderboard/academic/textual) or its [Hugging Face Space](https://huggingface.co/spaces/agent-memory-leaderboard/leaderboard).
@@ -9,7 +10,25 @@ ReFind is an agentic long-term memory retriever packaged for the [Agent Memory L
 
 ## Paper & related work
 
-📄 **The ReFind paper is coming soon—stay tuned!** In the meantime, check out our other memory-related benchmark, [**InMind**](https://github.com/imlrz/InMind): *[Keep It InMind: Benchmarking the Implicit-Association Blind Spot in Agent Memory](https://arxiv.org/abs/2607.24368)*.
+📄 **Our ReFind paper is now available:** *[When Your Agent Opens the Chat App: Agent-Controlled Search over Raw Chat Logs Rivals Structured Memory](https://arxiv.org/abs/2608.12888)*.
+
+Also check out our other memory-related benchmark, [**InMind**](https://github.com/imlrz/InMind): *[Keep It InMind: Benchmarking the Implicit-Association Blind Spot in Agent Memory](https://arxiv.org/abs/2607.24368)*.
+
+## Citation
+
+If you find ReFind useful, please cite our paper:
+
+```bibtex
+@misc{li2026refind,
+  title         = {When Your Agent Opens the Chat App: Agent-Controlled Search over Raw Chat Logs Rivals Structured Memory},
+  author        = {Ruizhe Li and Licheng Zhang and Benfeng Xu and Mingxuan Du and Zheren Fu and Weidong Chen},
+  year          = {2026},
+  eprint        = {2608.12888},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url           = {https://arxiv.org/abs/2608.12888}
+}
+```
 
 ## Method
 
